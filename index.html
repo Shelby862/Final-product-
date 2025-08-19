@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TEST YOUR FOOTBALL KNOWLEDGE</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #004d00, #00cc44);
+    color: #fff;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  #container {
+    background: rgba(0,0,0,0.85);
+    border-radius: 12px;
+    padding: 30px;
+    max-width: 700px;
+    width: 90%;
+    box-shadow: 0 0 20px #00cc44;
+    position: relative;
+  }
+  h1, h2 {
+    text-align: center;
+    margin-bottom: 15px;
+  }
+  #welcome-screen, #quiz-form, #thank-you {
+    display: none;
+  }
+  #welcome-screen.active, #quiz-form.active, #thank-you.active {
+    display: block;
+  }
+  label {
+    display: block;
+    margin: 12px 0 6px 0;
+    font-weight: bold;
+  }
+  input[type=text], textarea {
+    width: 100%;
+    padding: 8px 12px;
+    font-size: 16px;
+    border-radius: 6px;
+    border: none;
+  }
+  textarea {
+    min-height: 60px;
+    resize: vertical;
+  }
+  button {
+    margin-top: 20px;
+    width: 100%;
+    padding: 12px;
+    font-size: 18px;
+    background: #00cc44;
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.3s ease;
+  }
+  button:disabled {
+    background: #444;
+    cursor: not-allowed;
+  }
+  .question {
+    margin-bottom: 20px;
+  }
+  p.note {
+    font-size: 14px;
+    font-style: italic;
+    color: #ddd;
+  }
+  #timer {
+    position: absolute;
+    top: 15px;
+    right: 25px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #00ff00;
+  }
+  #timer.warning {
+    color: #ff4444;
+  }
+  #results {
+    margin-top: 20px;
+    background: #002200cc;
+    padding: 15px;
+    border-radius: 8px;
+  }
+  .correct {
+    color: #00ff00;
+  }
+  .incorrect {
+    color: #ff4444;
+  }
+  .question-feedback {
+    margin-bottom: 12px;
+  }
+</style>
+</head>
+<body>
+<div id="container">
+
+  <div id="welcome-screen" class="active">
+    <h1>Welcome to "TEST YOUR FOOTBALL KNOWLEDGE"</h1>
+    <p style="text-align:center; margin-bottom: 25px;">
+      Authored by Jude Shelby, James Mwangi and Lewis Lukoko
+    </p>
+    <label for="username">Please enter your name to start:</label>
+    <input type="text" id="username" placeholder="Your name here" autocomplete="off" />
+    <button id="start-btn" disabled>Start Quiz</button>
+  </div>
+
+  <div id="timer" style="display:none;">10:00</div>
+
+  <form id="quiz-form" autocomplete="off" spellcheck="false">
+    <h2>Good luck, <span id="display-name"></span>!</h2>
+
+    <!-- Questions will be dynamically injected here -->
+
+    <button type="submit">Submit Answers</button>
+  </form>
+
+  <div id="thank-you"></div>
+
+</div>
+
+<script>
+  // Questions data
+  const questionsData = [
+    { id: 'qA1', text: 'What is the main tactical risk of employing an “inverted full-back” system (e.g. Guardiola\'s)?', answer: 'Leaving half-spaces open behind the first pressing line' },
+    { id: 'qA2', text: 'Which non-UEFA or CONMEBOL nation reached the quarter-finals of a World Cup before 2002?', answer: 'USA' },
+    { id: 'qA3', text: 'As per IFAB rules (2025), what is the maximum number of substitutions allowed in extra time of a FIFA competition?', answer: '6 total, including one extra in extra time' },
+    { id: 'qA4', text: 'Which statistical metric, commonly used in modern football analytics, measures the probability of a shot resulting in a goal?', answer: 'xG' },
+
+    { id: 'qB1', text: 'Who was the first goalkeeper to score in the Premier League during the VAR era?', answer: 'Asmir Begović' },
+    { id: 'qB2', text: 'In the 2022/23 season, who set the record for the most goals in a single EPL season (38-game format)?', answer: 'Erling Haaland' },
+    { id: 'qB3', text: 'Which club was the first to survive relegation after being bottom at Christmas since 2014?', answer: 'Leicester City' },
+    { id: 'qB4', text: 'Who was the first manager to beat Pep Guardiola’s Manchester City three times in one EPL season?', answer: 'Jürgen Klopp' },
+    { id: 'qB5', text: 'Which striker reached 100 Premier League goals during the 2023/24 season?', answer: 'Erling Haaland' },
+
+    { id: 'qC1', text: 'Which striker has scored five goals in 9 minutes?', answer: 'Robert Lewandowski' },
+    { id: 'qC2', text: 'Arrange in ascending order according to the number of goals: Suarez, Benzema, Aguero, Lewandowski.', answer: 'Suarez, Aguero, Benzema, Lewandowski' },
+    { id: 'qC3', text: 'Which company does David Ornstein work for?', answer: 'The Athletic / BBC Sport' },
+    { id: 'qC4', text: 'Name two football journalists trusted with transfer news.', answer: 'Fabrizio Romano, David Ornstein' },
+    { id: 'qC5', text: 'Name the three runners-up when Real won three Champions League titles in a row.', answer: 'Bayer Leverkusen, Juventus, Liverpool' }
+  ];
+
+  // Shuffle questions for cheating prevention
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+  }
+
+  const welcomeScreen = document.getElementById('welcome-screen');
+  const quizForm = document.getElementById('quiz-form');
+  const thankYou = document.getElementById('thank-you');
+  const startBtn = document.getElementById('start-btn');
+  const usernameInput = document.getElementById('username');
+  const displayName = document.getElementById('display-name');
+  const timerDisplay = document.getElementById('timer');
+
+  let timerInterval;
+  const totalTimeSeconds = 10 * 60; // 10 minutes
+  let timeLeft = totalTimeSeconds;
+
+  // Track if user tried to leave or switch tabs
+  let leaveAttempts = 0;
+
+  usernameInput.addEventListener('input', () => {
+    startBtn.disabled = usernameInput.value.trim().length === 0;
+  });
+
+  startBtn.addEventListener('click', () => {
+    const name = usernameInput.value.trim();
+    if (!name) return;
+
+    // Hide welcome, show quiz
+    welcomeScreen.classList.remove('active');
+    quizForm.classList.add('active');
+    displayName.textContent = name;
+
+    // Prepare quiz questions randomly
+    prepareQuestions();
+
+    timerDisplay.style.display = 'block';
+    startTimer();
+
+    // Disable back button and leaving
+    disableLeaving();
+  });
+
+  // Insert questions in random order
+  function prepareQuestions() {
+    // Clone and shuffle
+    const questions = [...questionsData];
+    shuffle(questions);
+
+    const submitBtn = quizForm.querySelector('button[type=submit]');
+    // Remove all questions except submit button
+    quizForm.querySelectorAll('.question').forEach(q => q.remove());
+
+    questions.forEach(q => {
+      const div = document.createElement('div');
+      div.classList.add('question');
+      div.setAttribute('data-qid', q.id);
+
+      const label = document.createElement('label');
+      label.setAttribute('for', q.id);
+      label.textContent = q.text;
+
+      const textarea = document.createElement('textarea');
+      textarea.id = q.id;
+      textarea.name = q.id;
+      textarea.placeholder = 'Write your answer here...';
+      textarea.required = true;
+
+      div.appendChild(label);
+      div.appendChild(textarea);
+
+      quizForm.insertBefore(div, submitBtn);
+    });
+  }
+
+  function startTimer() {
+    updateTimerDisplay();
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      updateTimerDisplay();
+
+      if (timeLeft <= 60) {
+        timerDisplay.classList.add('warning');
+      }
+
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        alert("Time's up! Your quiz will now be submitted.");
+        submitQuizAutomatically();
+      }
+    }, 1000);
+  }
+
+  function updateTimerDisplay() {
+    const minutes = Math.floor(timeLeft / 60);
+    const seconds = timeLeft % 60;
+    timerDisplay.textContent = `${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`;
+  }
+
+  function submitQuizAutomatically() {
+    quizForm.requestSubmit();
+  }
+
+  // Prevent leaving and back button
+  function disableLeaving() {
+    window.addEventListener('beforeunload', (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+      leaveAttempts++;
+      if (leaveAttempts >= 3) {
+        alert('Please complete the quiz before leaving.');
+      }
+    });
+
+    history.pushState(null, null, location.href);
+    window.onpopstate = function () {
+      history.go(1);
+      leaveAttempts++;
+      if (leaveAttempts >= 3) {
+        alert('Please complete the quiz before leaving.');
+      }
+    };
+
+    // Detect tab switching and warn
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        leaveAttempts++;
+        if (leaveAttempts >= 2) {
+          alert('Switching tabs is not allowed during the quiz.');
+        }
+      }
+    });
+  }
+
+  // Normalize string for matching
+  function normalizeText(text) {
+    return text.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"").trim();
+  }
+
+  // Check if user's answer matches correct answer (partial matching for comma lists)
+  function isAnswerCorrect(userAnswerRaw, correctAnswerRaw) {
+    if (!userAnswerRaw) return false;
+
+    const userAnswer = normalizeText(userAnswerRaw);
+    const correctAnswer = normalizeText(correctAnswerRaw);
+
+    // If correct answer contains commas => multiple expected parts
+    if (correctAnswer.includes(',')) {
+      const correctParts = correctAnswer.split(',').map(s => s.trim());
+      const userParts = userAnswer.split(/[,;]/).map(s => s.trim());
+
+      // Check each correct part has a close match in userParts
+      return correctParts.every(correctPart => {
+        return userParts.some(userPart => userPart.includes(correctPart) || correctPart.includes(userPart));
+      });
+    } else {
+      // For single answers, accept if userAnswer includes correctAnswer or vice versa
+      return userAnswer.includes(correctAnswer) || correctAnswer.includes(userAnswer);
+    }
+  }
+
+  quizForm.addEventListener('submit', e => {
+    e.preventDefault();
+    clearInterval(timerInterval);
+
+    const formData = new FormData(quizForm);
+    const total = questionsData.length;
+    let score = 0;
+
+    // Show detailed feedback
+    const resultsDiv = document.createElement('div');
+    resultsDiv.id = 'results';
+
+    questionsData.forEach(q => {
+      const userAnsRaw = formData.get(q.id) || '';
+      const correctAnsRaw = q.answer;
+
+      const correct = isAnswerCorrect(userAnsRaw, correctAnsRaw);
+      if(correct) score++;
+
+      const questionFeedback = document.createElement('div');
+      questionFeedback.classList.add('question-feedback');
+      questionFeedback.innerHTML = `<strong>${q.text}</strong><br>
+        Your answer: <span class="${correct ? 'correct' : 'incorrect'}">${userAnsRaw || '(No answer)'}</span><br>
+        Correct answer: <strong>${correctAnsRaw}</strong>
+      `;
+      resultsDiv.appendChild(questionFeedback);
+    });
+
+    // Show score summary
+    const scoreSummary = document.createElement('h2');
+    scoreSummary.textContent = `You scored ${score} out of ${total}`;
+    resultsDiv.prepend(scoreSummary);
+
+    quizForm.classList.remove('active');
+    timerDisplay.style.display = 'none';
+    thankYou.classList.add('active');
+    thankYou.innerHTML = '';
+    thankYou.appendChild(scoreSummary);
+    thankYou.appendChild(resultsDiv);
+
+    // Here you would send results to your backend for storage (future implementation)
+    // Example: 
+    // fetch('/submit-quiz', { method: 'POST', body: JSON.stringify({ name: usernameInput.value, score, answers: Object.fromEntries(formData) }) })
+
+  });
+
+</script>
+</body>
+</html>
